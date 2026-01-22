@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Risha - Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #007AFF;
+            --bg: #f5f7fb;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+
+        body {
+            background: linear-gradient(135deg, #e0eafc 0%, #cfdef3 100%);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .brand-name {
+            font-size: 3rem;
+            font-weight: 700;
+            color: #1a1a1a;
+            margin-bottom: 20px;
+            letter-spacing: -2px;
+        }
+
+        /* Perspective for 3D effect */
+        .container {
+            perspective: 1000px;
+            width: 100%;
+            max-width: 400px;
+            height: 450px;
+        }
+
+        /* The Flipper Box */
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-style: preserve-3d;
+        }
+
+        /* Flip state toggle */
+        .is-flipped { transform: rotateY(180deg); }
+
+        /* Front & Back basic styles */
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            background: white;
+            padding: 40px;
+            border-radius: 30px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .card-back { transform: rotateY(180deg); }
+
+        h2 { margin-bottom: 10px; font-size: 1.5rem; color: #333; }
+        p.subtitle { color: #777; font-size: 0.9rem; margin-bottom: 25px; }
+
+        input {
+            width: 100%;
+            padding: 14px 18px;
+            margin-bottom: 15px;
+            border: 1.5px solid #eee;
+            border-radius: 12px;
+            font-size: 1rem;
+            outline: none;
+            transition: 0.3s;
+        }
+
+        input:focus { border-color: var(--primary); }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        button:hover { opacity: 0.9; transform: translateY(-2px); }
+
+        /* Toggle Link Style */
+        .switch-btn {
+            margin-top: 20px;
+            color: var(--primary);
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-decoration: underline;
+        }
+
+        #out {
+            margin-top: 15px;
+            padding: 10px;
+            background: #e7f3ff;
+            border-radius: 8px;
+            font-weight: 600;
+            color: #0056b3;
+            display: none; /* Hidden until generated */
+        }
+    </style>
+</head>
+<body>
+
+    <h1 class="brand-name">Risha</h1>
+
+    <div class="container">
+        <div class="card-inner" id="cardInner">
+            
+            <div class="card-front">
+                <h2>Create Room</h2>
+                <p class="subtitle">Start a new private conversation</p>
+                
+                <input id="room" placeholder="Enter Room Name" autocomplete="off">
+                <button onclick="createRoom()">Create & Get Password</button>
+                
+                <p id="out"></p>
+                
+                <div class="switch-btn" onclick="toggleCard()">Already have a room? Join instead</div>
+            </div>
+
+            <div class="card-back">
+                <h2>Join Room</h2>
+                <p class="subtitle">Enter details to enter the chat</p>
+                
+                <form method="post" action="/join_room">
+                    <input name="room" placeholder="Room Name" required>
+                    <input type="password" name="password" placeholder="Password" required>
+                    <button type="submit">Join Now</button>
+                </form>
+                
+                <div class="switch-btn" onclick="toggleCard()">Want to create a room? Go back</div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // Flip Animation Toggle
+        function toggleCard() {
+            document.getElementById('cardInner').classList.toggle('is-flipped');
+        }
+
+        // Aapka Original Logic (Bilkul waisa hi hai)
+        function createRoom(){
+            const roomInput = document.getElementById('room');
+            const outBox = document.getElementById('out');
+
+            fetch("/create_room", {
+                method: "POST",
+                headers: {"Content-Type": "application/x-www-form-urlencoded"},
+                body: "room=" + encodeURIComponent(roomInput.value)
+            })
+            .then(r => r.json())
+            .then(d => {
+                outBox.style.display = "block";
+                outBox.innerText = "Room Created! Password: " + d.password;
+            })
+            .catch(err => {
+                console.error("Error:", err);
+                alert("Something went wrong!");
+            });
+        }
+    </script>
+</body>
+</html>
+
+
+
+
+<!-- <!DOCTYPE html>
+<html>
+<body>
+<h3>Create Room</h3>
+<input id="room">
+<button onclick="createRoom()">Create</button>
+<p id="out"></p>
+
+<h3>Join Room</h3>
+<form method="post" action="/join_room">
+  <input name="room" placeholder="Room">
+  <input name="password" placeholder="Password">
+  <button>Join</button>
+</form>
+
+<script>
+function createRoom(){
+  fetch("/create_room",{method:"POST",
+    headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"room="+room.value})
+  .then(r=>r.json())
+  .then(d=>{
+    out.innerText="Password: "+d.password
+  })
+}
+</script>
+</body>
+</html> -->

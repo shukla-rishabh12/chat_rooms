@@ -1,0 +1,27 @@
+.chat-box {
+  height: 400px;
+  overflow-y: auto;
+  border: 1px solid #ccc;
+  padding: 10px;
+}
+
+/* text message */
+.text-msg {
+  margin: 5px 0;
+  font-size: 14px;
+}
+
+/* image message container */
+.img-msg {
+  margin: 8px 0;
+}
+
+/* IMAGE SIZE FIX (IMPORTANT) */
+.img-msg img {
+  max-width: 220px;     /* WhatsApp jaisa */
+  max-height: 220px;
+  width: auto;
+  height: auto;
+  border-radius: 8px;
+  display: block;
+}
