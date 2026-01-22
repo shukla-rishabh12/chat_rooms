@@ -1,18 +1,20 @@
-from flask import Flask, render_template, request, redirect, session, jsonify, send_from_directory
-import sqlite3, os, random, string, uuid
+from flask import Flask, render_template, request, redirect, session, jsonify
 from datetime import datetime, timedelta
-from werkzeug.utils import secure_filename
+import sqlite3, random, string
+import cloudinary.uploader, os
 
+# ----------------- CONFIG -----------------
 app = Flask(__name__)
 app.secret_key = "gameshark-secret"
 
 DB = "chat.db"
-BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 
-# COMMENT: uploads folder config SAME
-UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
+# ----------------- CLOUDINARY -----------------
+cloudinary.config(
+    cloud_name="YOUR_CLOUD_NAME",
+    api_key="YOUR_API_KEY",
+    api_secret="YOUR_API_SECRET"
+)
 
 # ----------------- DATABASE -----------------
 def get_db():
@@ -22,6 +24,7 @@ def init_db():
     db = get_db()
     c = db.cursor()
 
+    # ROOMS
     c.execute("""
     CREATE TABLE IF NOT EXISTS rooms (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -32,73 +35,50 @@ def init_db():
     )
     """)
 
+    # MESSAGES
     c.execute("""
     CREATE TABLE IF NOT EXISTS messages (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         room_id INTEGER,
         sender TEXT,
         message TEXT,
+        file_id TEXT,
         created_at DATETIME
     )
     """)
     db.commit()
 
-# ----------------- CLEANUP LOGIC -----------------
+# ----------------- CLEANUP -----------------
 def cleanup():
-    """
-    COMMENT:
-    - 3 din purane messages delete
-    - Agar message image hai → uploads/ se file delete
-    - 30 din inactive rooms delete
-    """
-
     db = get_db()
     c = db.cursor()
 
     msg_cutoff = datetime.now() - timedelta(days=3)
     room_cutoff = datetime.now() - timedelta(days=30)
 
-    # 🔥 OLD MESSAGES FETCH
-    c.execute(
-        "SELECT id, message FROM messages WHERE created_at < ?",
-        (msg_cutoff,)
-    )
+    # DELETE OLD MESSAGES + CLOUDINARY FILES
+    c.execute("SELECT id, file_id FROM messages WHERE created_at < ?", (msg_cutoff,))
     old_msgs = c.fetchall()
-
-    for msg_id, message in old_msgs:
-        # COMMENT: image message pehchaan
-        if message.startswith("[FILE]"):
-            filename = message.replace("[FILE]", "").strip()
-            file_path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
-
-            # COMMENT: actual file delete
-            if os.path.exists(file_path):
-                try:
-                    os.remove(file_path)
-                except:
-                    pass
-
-        # COMMENT: DB se message delete
+    for msg_id, file_id in old_msgs:
+        if file_id:
+            try:
+                cloudinary.uploader.destroy(file_id)
+            except:
+                pass
         c.execute("DELETE FROM messages WHERE id=?", (msg_id,))
 
-    # COMMENT: inactive rooms delete
-    c.execute(
-        "DELETE FROM rooms WHERE last_message_at < ?",
-        (room_cutoff,)
-    )
-
+    # DELETE INACTIVE ROOMS
+    c.execute("DELETE FROM rooms WHERE last_message_at < ?", (room_cutoff,))
     db.commit()
 
-# COMMENT: DB init + cleanup
+# Cleanup init + every request
 init_db()
 cleanup()
-
-# COMMENT: har request pe cleanup (Render free ke liye best)
 @app.before_request
 def auto_cleanup():
     cleanup()
 
-# ----------------- UTILS -----------------
+# ----------------- UTIL -----------------
 def gen_password(n=6):
     return ''.join(random.choices(string.ascii_letters + string.digits, k=n))
 
@@ -151,15 +131,16 @@ def room(room_id):
 @app.route("/send", methods=["POST"])
 def send():
     room_id = request.form["room_id"]
-    msg = request.form["message"]
+    msg = request.form.get("message")
     name = session.get("name", "Anonymous")
 
     db = get_db()
     c = db.cursor()
-    c.execute("INSERT INTO messages VALUES (NULL,?,?,?,?)",
-              (room_id, name, msg, datetime.now()))
-    c.execute("UPDATE rooms SET last_message_at=? WHERE id=?",
-              (datetime.now(), room_id))
+    c.execute(
+        "INSERT INTO messages VALUES (NULL,?,?,?,NULL,?)",
+        (room_id, name, msg, datetime.now())
+    )
+    c.execute("UPDATE rooms SET last_message_at=? WHERE id=?", (datetime.now(), room_id))
     db.commit()
 
     return "ok"
@@ -168,7 +149,7 @@ def send():
 def messages(room_id):
     db = get_db()
     c = db.cursor()
-    c.execute("SELECT sender,message FROM messages WHERE room_id=? ORDER BY id", (room_id,))
+    c.execute("SELECT sender,message,file_id FROM messages WHERE room_id=? ORDER BY id", (room_id,))
     return jsonify(c.fetchall())
 
 # ----------------- IMAGE UPLOAD -----------------
@@ -183,28 +164,21 @@ def upload():
         if ext not in ["png","jpg","jpeg","gif","webp"]:
             return "Invalid file type", 400
 
-        # COMMENT: secure random filename
-        filename = f"{uuid.uuid4().hex}.{ext}"
-        path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
-        file.save(path)
+        # Upload to Cloudinary
+        result = cloudinary.uploader.upload(file)
+        file_id = result["public_id"]
 
         db = get_db()
         c = db.cursor()
         c.execute(
-            "INSERT INTO messages VALUES (NULL,?,?,?,?)",
-            (room_id, name, f"[FILE] {filename}", datetime.now())
+            "INSERT INTO messages VALUES (NULL,?,?,?, ?, ?)",
+            (room_id, name, f"[FILE] {file.filename}", file_id, datetime.now())
         )
-        c.execute("UPDATE rooms SET last_message_at=? WHERE id=?",
-                  (datetime.now(), room_id))
+        c.execute("UPDATE rooms SET last_message_at=? WHERE id=?", (datetime.now(), room_id))
         db.commit()
-
         return "ok"
 
     return "No file uploaded", 400
-
-@app.route("/uploads/<filename>")
-def uploaded_file(filename):
-    return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
 
 if __name__ == "__main__":
     app.run(debug=True)
