@@ -1,116 +1,123 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Risha Chat - Room</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    <style>
-        /* CSS Logic - Sirf Look and Feel ke liye */
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Risha Chat - Room</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 
-        body {
-            background-color: #e5ddd5; /* Classic chat background */
-            height: 100vh;
-            display: flex;
-            flex-direction: column;
-        }
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
 
-        /* Fixed Header */
-        header {
-            background: #ffffff;
-            padding: 15px 20px;
-            display: flex;
-            align-items: center;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
-            position: fixed;
-            top: 0;
-            width: 100%;
-            z-index: 100;
-        }
+    body {
+        background-color: #e5ddd5;
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+    }
 
-        header h3 { font-size: 1.1rem; color: #333; }
+    /* HEADER */
+    header {
+        background: #fff;
+        padding: 15px 20px;
+        position: fixed;
+        top: 0;
+        width: 100%;
+        z-index: 100;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+    }
+    header h3 { font-size: 1.1rem; color: #333; }
 
-        /* Modified Chat Box */
-        .chat-box {
-            flex: 1;
-            overflow-y: auto;
-            padding: 80px 20px 100px; /* Space for header & footer */
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            scrollbar-width: thin;
-        }
+    /* CHAT BOX */
+    .chat-box {
+        flex: 1;
+        overflow-y: auto;
+        padding: 80px 15px 160px; /* bottom padding extra for footer */
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
 
-        /* Message Bubbles - Base Style */
-        .text-msg, .img-msg {
-            max-width: 75%;
-            padding: 10px 14px;
-            border-radius: 18px;
-            font-size: 0.95rem;
-            line-height: 1.4;
-            position: relative;
-            word-wrap: break-word;
-            background: white; /* Default Received */
-            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
-            align-self: flex-start;
-        }
+    /* MESSAGES */
+    .text-msg, .img-msg {
+        max-width: 75%;
+        padding: 10px 14px;
+        border-radius: 18px;
+        font-size: 0.95rem;
+        background: white;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        align-self: flex-start;
+        word-wrap: break-word;
+    }
 
-        /* Image Message Handling */
-        .img-msg { padding: 5px; }
-        .img-msg img {
-            max-width: 220px;
-            max-height: 220px;
-            width: auto;
-            height: auto;
-            border-radius: 12px;
-            display: block;
-        }
+    .img-msg img {
+        max-width: 220px;
+        max-height: 220px;
+        border-radius: 12px;
+        display: block;
+    }
 
-        /* Footer Input Area */
-        .footer-input {
-            position: fixed;
-            bottom: 0;
-            width: 100%;
-            background: #f0f2f5;
-            padding: 12px 20px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
-        }
+    /* FOOTER FIXED - RESPONSIVE */
+    .footer-input {
+        position: fixed;
+        bottom: env(safe-area-inset-bottom);
+        left: 0;
+        width: 100%;
+        background: #f0f2f5;
+        padding: 8px 10px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+        flex-wrap: wrap; /* COMMENT: allows elements to wrap on small screens */
+    }
 
-        #message {
-            flex: 1;
-            padding: 12px 18px;
-            border: none;
-            border-radius: 25px;
-            outline: none;
-            font-size: 1rem;
-        }
+    /* MESSAGE INPUT */
+    #message {
+        flex: 1 1 60%;
+        min-width: 60%;
+        padding: 10px 14px;
+        border-radius: 25px;
+        border: none;
+        outline: none;
+        font-size: 1rem;
+    }
 
-        .btn-send {
-            background: #007AFF;
-            color: white;
-            border: none;
-            padding: 10px 18px;
-            border-radius: 20px;
-            font-weight: 600;
-            cursor: pointer;
-        }
+    /* SEND BUTTON */
+    .btn-send {
+        background: #007AFF;
+        color: #fff;
+        border: none;
+        border-radius: 20px;
+        padding: 10px 16px;
+        font-weight: 600;
+        cursor: pointer;
+        flex-shrink: 0; /* COMMENT: prevent shrinking */
+    }
 
-        .upload-section {
-            display: flex;
-            align-items: center;
-            background: #fff;
-            padding: 5px 10px;
-            border-radius: 15px;
-            font-size: 12px;
-        }
-        
-        #file { width: 150px; }
-    </style>
+    /* UPLOAD SECTION */
+    .upload-section {
+        display: flex;
+        align-items: center;
+        background: #fff;
+        padding: 5px 8px;
+        border-radius: 15px;
+        font-size: 12px;
+        flex-shrink: 0;
+    }
+
+    #file { width: 120px; }
+
+    /* SMALL SCREEN FIX */
+    @media(max-width: 400px){
+        #message { min-width: 50%; }
+        .btn-send { padding: 8px 12px; font-size: 0.9rem; }
+        #file { width: 90px; font-size: 11px; }
+    }
+
+</style>
 </head>
+
 <body>
 
 <header>
@@ -118,25 +125,37 @@
 </header>
 
 <div id="chat" class="chat-box">
-    </div>
+    <!-- Messages JS se populate honge -->
+</div>
 
+<!-- FOOTER -->
 <div class="footer-input">
-    
+
+    <!-- UPLOAD FILE -->
     <form id="fileForm" class="upload-section">
         <input type="file" id="file" accept="image/*">
-        <button type="submit" style="border:none; background:none; cursor:pointer; font-weight:bold; color:#007AFF;">Upload</button>
+        <button type="submit" style="border:none; background:none; cursor:pointer; font-weight:bold; color:#007AFF;">
+            Upload
+        </button>
     </form>
 
+    <!-- MESSAGE INPUT -->
     <input id="message" placeholder="Type message" autocomplete="off">
+
+    <!-- SEND BUTTON -->
     <button class="btn-send" onclick="sendMessage()">Send</button>
 </div>
 
 <script>
-    // Aapka original constant logic
     const ROOM_ID = {{ room_id }};
     const NAME = "{{ name }}";
-</script>
-<script src="/static/script.js"></script>
 
+    // COMMENT: auto-scroll mobile keyboard open
+    window.addEventListener("focusin", () => {
+        window.scrollTo(0, document.body.scrollHeight);
+    });
+</script>
+
+<script src="/static/script.js"></script>
 </body>
 </html>

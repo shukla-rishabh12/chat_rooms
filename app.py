@@ -8,6 +8,8 @@ app.secret_key = "gameshark-secret"
 
 DB = "chat.db"
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+
+# COMMENT: uploads folder config SAME
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
@@ -19,6 +21,7 @@ def get_db():
 def init_db():
     db = get_db()
     c = db.cursor()
+
     c.execute("""
     CREATE TABLE IF NOT EXISTS rooms (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -28,6 +31,7 @@ def init_db():
         last_message_at DATETIME
     )
     """)
+
     c.execute("""
     CREATE TABLE IF NOT EXISTS messages (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -39,18 +43,62 @@ def init_db():
     """)
     db.commit()
 
+# ----------------- CLEANUP LOGIC -----------------
 def cleanup():
+    """
+    COMMENT:
+    - 3 din purane messages delete
+    - Agar message image hai → uploads/ se file delete
+    - 30 din inactive rooms delete
+    """
+
     db = get_db()
     c = db.cursor()
-    c.execute("DELETE FROM messages WHERE created_at < ?", 
-              (datetime.now() - timedelta(days=3),))
-    c.execute("DELETE FROM rooms WHERE last_message_at < ?", 
-              (datetime.now() - timedelta(days=30),))
+
+    msg_cutoff = datetime.now() - timedelta(days=3)
+    room_cutoff = datetime.now() - timedelta(days=30)
+
+    # 🔥 OLD MESSAGES FETCH
+    c.execute(
+        "SELECT id, message FROM messages WHERE created_at < ?",
+        (msg_cutoff,)
+    )
+    old_msgs = c.fetchall()
+
+    for msg_id, message in old_msgs:
+        # COMMENT: image message pehchaan
+        if message.startswith("[FILE]"):
+            filename = message.replace("[FILE]", "").strip()
+            file_path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+
+            # COMMENT: actual file delete
+            if os.path.exists(file_path):
+                try:
+                    os.remove(file_path)
+                except:
+                    pass
+
+        # COMMENT: DB se message delete
+        c.execute("DELETE FROM messages WHERE id=?", (msg_id,))
+
+    # COMMENT: inactive rooms delete
+    c.execute(
+        "DELETE FROM rooms WHERE last_message_at < ?",
+        (room_cutoff,)
+    )
+
     db.commit()
 
+# COMMENT: DB init + cleanup
 init_db()
 cleanup()
 
+# COMMENT: har request pe cleanup (Render free ke liye best)
+@app.before_request
+def auto_cleanup():
+    cleanup()
+
+# ----------------- UTILS -----------------
 def gen_password(n=6):
     return ''.join(random.choices(string.ascii_letters + string.digits, k=n))
 
@@ -71,6 +119,7 @@ def create_room():
     room = request.form["room"]
     password = gen_password()
     now = datetime.now()
+
     db = get_db()
     c = db.cursor()
     c.execute(
@@ -78,16 +127,19 @@ def create_room():
         (room, password, now, now)
     )
     db.commit()
+
     return jsonify({"room": room, "password": password})
 
 @app.route("/join_room", methods=["POST"])
 def join_room():
     room = request.form["room"]
     password = request.form["password"]
+
     db = get_db()
     c = db.cursor()
     c.execute("SELECT id FROM rooms WHERE room_name=? AND password=?", (room, password))
     r = c.fetchone()
+
     if r:
         return redirect(f"/room/{r[0]}")
     return "Wrong password"
@@ -101,6 +153,7 @@ def send():
     room_id = request.form["room_id"]
     msg = request.form["message"]
     name = session.get("name", "Anonymous")
+
     db = get_db()
     c = db.cursor()
     c.execute("INSERT INTO messages VALUES (NULL,?,?,?,?)",
@@ -108,6 +161,7 @@ def send():
     c.execute("UPDATE rooms SET last_message_at=? WHERE id=?",
               (datetime.now(), room_id))
     db.commit()
+
     return "ok"
 
 @app.route("/messages/<int:room_id>")
@@ -123,30 +177,34 @@ def upload():
     file = request.files.get("file")
     room_id = request.form.get("room_id")
     name = session.get("name", "Anonymous")
+
     if file:
         ext = file.filename.rsplit(".",1)[-1].lower()
         if ext not in ["png","jpg","jpeg","gif","webp"]:
             return "Invalid file type", 400
+
+        # COMMENT: secure random filename
         filename = f"{uuid.uuid4().hex}.{ext}"
         path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
         file.save(path)
+
         db = get_db()
         c = db.cursor()
-        c.execute("INSERT INTO messages VALUES (NULL,?,?,?,?)",
-                  (room_id, name, f"[FILE] {filename}", datetime.now()))
+        c.execute(
+            "INSERT INTO messages VALUES (NULL,?,?,?,?)",
+            (room_id, name, f"[FILE] {filename}", datetime.now())
+        )
         c.execute("UPDATE rooms SET last_message_at=? WHERE id=?",
                   (datetime.now(), room_id))
         db.commit()
+
         return "ok"
+
     return "No file uploaded", 400
 
 @app.route("/uploads/<filename>")
 def uploaded_file(filename):
     return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
-
-@app.route("/image/<filename>")
-def view_image(filename):
-    return render_template("view_image.html", filename=filename)
 
 if __name__ == "__main__":
     app.run(debug=True)
